@@ -25,7 +25,7 @@ module tb_rv32i();
         #10;
         rst = 0;
 
-        #1000;
+        #2700;
         $finish;
     end
 endmodule

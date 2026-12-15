@@ -1,8 +1,7 @@
-
 package rv32i_pkg;
 
     `define SIM_DEBUG
-    // `define SIM_ROM
+    `define SIM_ROM
     `define VCS
 
     // Opcode

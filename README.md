@@ -24,7 +24,7 @@ RV32I 기본 정수 명령어 37 개 (ecall · ebreak · fence 제외) 를 1 clk
 ```
 rtl/          RTL 소스 (pkg/rv32i_pkg.sv 포함)
 tb/           testbench
-sim/c_adder/  C 프로그램 (main.c), 어셈블된 ROM, listing, testbench
+sim/c_adder/  C 프로그램 (main.c) 과 어셈블 listing
 docs/         프로젝트 페이지 (GitHub Pages)
 ```
 
@@ -38,4 +38,4 @@ docs/         프로젝트 페이지 (GitHub Pages)
 ## 시뮬레이션
 
 Synopsys VCS + Verdi 사용. `+define+SIM_DEBUG` 로 레지스터를 x_i = i 로 초기화합니다.
-C 프로그램은 2700 ns 이상 시뮬레이션해야 끝까지 볼 수 있습니다.
+`rtl/rv32i_instr.rom` 은 C 프로그램 (sim/c_adder/main.c) 을 어셈블한 41 word ROM 이고, `rv32i_pkg.sv` 의 `SIM_ROM` 으로 불러옵니다. testbench 는 2700 ns 동안 실행합니다.
