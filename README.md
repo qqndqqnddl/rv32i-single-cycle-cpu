@@ -31,7 +31,7 @@ docs/         프로젝트 페이지 (GitHub Pages)
 ## 검증
 
 - **타입별 테스트** : 리셋 시 x_i = i 로 초기화 후 R · I · S · IL · U · B · J · JL 순서로 실행.
-  분기 · 점프가 맞으면 `addi x6, x6, 100` 을 건너뛰어 x6 = 6 으로 남음 → 31 개 레지스터와 Data Memory 가 기대값과 일치.
+                      분기 · 점프가 맞으면 `addi x6, x6, 100` 을 건너뛰어 x6 = 6 으로 남음 → 31 개 레지스터와 Data Memory 가 기대값과 일치.
 - **C 프로그램** : `while (a < 10) { a++; sum = adder(a, sum); }` → sum = 55 (M[232] = 0x37), lui = 0x12345678.
   main → adder 호출 시 stack frame (sp 256 → 224 → 192) 과 ra · s0 저장 / 복구를 Verdi 파형으로 확인.
 
