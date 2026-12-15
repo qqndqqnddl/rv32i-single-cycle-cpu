@@ -1,0 +1,41 @@
+        0x00  10000113  addi sp, zero, 256   # li sp,256 (스택 초기화)
+main:   0x04  fe010113  addi sp, sp, -32     
+        0x08  00112e23  sw ra, 28(sp)        
+        0x0c  00812c23  sw s0, 24(sp)        
+        0x10  02010413  addi s0, sp, 32      
+        0x14  fe042623  sw zero, -20(s0)     # a = 0
+        0x18  fe042423  sw zero, -24(s0)     # sum = 0
+        0x1c  fe042223  sw zero, -28(s0)     # lui = 0
+        0x20  0200006f  jal zero, .L2        # j .L2
+.L3:    0x24  fec42783  lw a5, -20(s0)       
+        0x28  00178793  addi a5, a5, 1       
+        0x2c  fef42623  sw a5, -20(s0)       
+        0x30  fe842583  lw a1, -24(s0)       
+        0x34  fec42503  lw a0, -20(s0)       
+        0x38  034000ef  jal ra, adder        # call adder
+        0x3c  fea42423  sw a0, -24(s0)       
+.L2:    0x40  fec42703  lw a4, -20(s0)       
+        0x44  00900793  addi a5, zero, 9     # li a5,9
+        0x48  fce7dee3  bge a5, a4, .L3      # ble a4,a5,.L3
+        0x4c  123457b7  lui a5, 0x12345      # li a5,305418240
+        0x50  67878793  addi a5, a5, 1656    
+        0x54  fef42223  sw a5, -28(s0)       
+        0x58  00000013  addi zero, zero, 0   # nop
+        0x5c  01c12083  lw ra, 28(sp)        
+        0x60  01812403  lw s0, 24(sp)        
+        0x64  02010113  addi sp, sp, 32      
+        0x68  00008067  jalr zero, 0(ra)     # jr ra
+adder:  0x6c  fe010113  addi sp, sp, -32     
+        0x70  00112e23  sw ra, 28(sp)        
+        0x74  00812c23  sw s0, 24(sp)        
+        0x78  02010413  addi s0, sp, 32      
+        0x7c  fea42623  sw a0, -20(s0)       
+        0x80  feb42423  sw a1, -24(s0)       
+        0x84  fec42703  lw a4, -20(s0)       
+        0x88  fe842783  lw a5, -24(s0)       
+        0x8c  00f707b3  add a5, a4, a5       
+        0x90  00078513  addi a0, a5, 0       # mv a0,a5
+        0x94  01c12083  lw ra, 28(sp)        
+        0x98  01812403  lw s0, 24(sp)        
+        0x9c  02010113  addi sp, sp, 32      
+        0xa0  00008067  jalr zero, 0(ra)     # jr ra

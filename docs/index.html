@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RV32I Single-Cycle CPU</title>
+<meta name="claude:search" content="RISC-V RV32I 단일 사이클 CPU 설계 프로젝트 포트폴리오 페이지. 블록 다이어그램, 명령어 타입별 datapath와 시뮬레이션 파형, C 프로그램의 함수 호출과 스택 동작 검증을 발표 자료처럼 정리했다. 흰 바탕에 청록 소제목과 진한 회색 제목을 쓴 깔끔한 문서형 페이지이며 탭으로 타입별 경로를 바꿔 볼 수 있다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#141a1e);--ink:light-dark(#2b3640,#e4eaee);--mute:light-dark(#6b7780,#9aa7af);
+--teal:light-dark(#2563a8,#7aaee6);--line:light-dark(#dde3e6,#2c373d);--head:light-dark(#3d5a7a,#2c4560);--slate:#3a4651}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 "Malgun Gothic","맑은 고딕","Apple SD Gothic Neo","Noto Sans KR",sans-serif;overflow-x:clip}
+.scroll{overflow-x:auto}
+html{scroll-behavior:smooth}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+.wrap{max-width:1180px;margin:0 auto;padding:0 24px}
+h1,h2,h3,p{margin:0}
+.eb{color:var(--teal);font-size:16px;font-weight:500}
+h2{font-size:clamp(26px,3.4vw,36px);font-weight:700;line-height:1.2;margin:2px 0 26px}
+h3{color:var(--teal);font-size:16px;font-weight:700;margin:0 0 6px}
+ul{margin:0 0 18px;padding-left:1.1em}li{margin-bottom:3px}
+li::marker{color:var(--mute)}
+code{font-family:Consolas,"JetBrains Mono",monospace;font-size:.93em}
+img.fig{display:block;width:100%;height:auto;cursor:zoom-in}
+figcaption{font-size:14px;color:var(--mute);margin-top:6px}
+figure{margin:0}
+.sl{padding:64px 0;border-top:1px solid var(--line)}
+.row{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:40px;align-items:start}
+.row.eq{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+@media(max-width:860px){.row,.row.eq{grid-template-columns:minmax(0,1fr)}}
+.mt{margin-top:40px}
+/* top */
+.top{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.top .wrap{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:56px;flex-wrap:wrap}
+.top b{font-size:16px}
+.top nav{display:flex;flex-wrap:wrap}
+.top nav a{color:var(--mute);text-decoration:none;font-size:15px;padding:12px 10px}
+.top nav a:hover{color:var(--teal)}
+@media(max-width:700px){.top{position:static}}
+.intro{padding:72px 0 56px}
+.intro h1{font-size:clamp(36px,5.5vw,56px);font-weight:700;line-height:1.15;margin:4px 0 18px}
+.intro p{color:var(--mute);font-size:17px;max-width:62ch}
+html{scroll-padding-top:64px}
+/* tables */
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+th{background:var(--head);color:#fff;font-weight:500;padding:7px 10px;white-space:nowrap}
+td{padding:6px 10px;border-bottom:1px solid var(--line);text-align:center;white-space:nowrap}
+td:first-child{font-weight:700}
+td.d{color:var(--mute)}
+/* tabs */
+.tabs{display:flex;flex-wrap:wrap;border-bottom:1px solid var(--line);margin-bottom:24px}
+.tabs button{font:inherit;font-size:15px;min-height:44px;padding:0 16px;border:0;border-bottom:3px solid transparent;background:none;color:var(--mute);cursor:pointer}
+.tabs button[aria-selected=true]{color:var(--teal);border-bottom-color:var(--teal);font-weight:700}
+.tabs button:focus-visible{outline:2px solid var(--teal);outline-offset:-2px}
+.uv{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+table.it{margin-bottom:18px}table.it td{white-space:normal;text-align:left}table.it td:first-child{font-family:Consolas,monospace;font-weight:400;white-space:nowrap}table.it th{text-align:left}
+pre.c{margin:0;padding:16px 18px;border:1px solid var(--line);font:14.5px/1.65 Consolas,"JetBrains Mono",monospace;background:light-dark(#fbfcfc,#1a2126);overflow-x:auto}
+.k{color:#2f6fb0}.n{color:#b0532f}
+footer{background:var(--slate);color:#c9d2d8;padding:20px 0;font-size:14px}
+dialog{border:0;padding:0;background:transparent;max-width:96vw;max-height:94vh}
+dialog::backdrop{background:rgba(10,14,16,.88)}
+dialog img{display:block;max-width:96vw;max-height:94vh;background:#fff}
+dialog button{position:fixed;top:12px;right:14px;width:44px;height:44px;border-radius:50%;border:0;font-size:22px;cursor:pointer;background:#fff;color:#2b3640}
+@media(max-width:600px){table{font-size:13px}th,td{padding:5px 6px}}
+</style>
+</head>
+<body>
+
+<header class="top"><div class="wrap">
+ <b>RV32I Single-Cycle CPU</b>
+ <nav><a href="#arch">구조</a><a href="#types">타입별 동작</a><a href="#csim">C 코드 시뮬레이션</a><a href="#end">마무리</a></nav>
+</div></header>
+
+<section class="intro"><div class="wrap">
+ <div class="eb">RISC-V RV32I 설계 프로젝트</div>
+ <h1>RV32I Single-Cycle CPU</h1>
+ <p>SystemVerilog 로 RV32I 기본 정수 명령어 37 개를 실행하는 단일 사이클 CPU 를 설계하고, VCS · Verdi 시뮬레이션으로 8 개 명령어 타입의 동작과 C 프로그램의 함수 호출 · Stack 동작을 검증했습니다.</p>
+</div></section>
+
+<section class="sl" id="arch"><div class="wrap">
+ <div class="eb">RV32I 구조</div>
+ <h2>Block diagram</h2>
+ <figure><img class="fig" src="img/block.jpg" alt="RV32I single-cycle CPU 블록 다이어그램"></figure>
+ <div class="row eq mt">
+  <div>
+   <h3>개요</h3>
+   <ul>
+    <li>SystemVerilog 로 설계한 RV32I 단일 사이클 CPU</li>
+    <li>명령어 1개를 클럭 1번 (10 ns) 에 처리 : Fetch → Decode → Execute → Memory → Write-back</li>
+    <li>8 개 명령어 타입이 하나의 datapath 를 공유하고, 차이는 제어 신호 값으로만 표현</li>
+    <li>VCS 로 시뮬레이션, Verdi 파형으로 명령어 단위 검증</li>
+   </ul>
+  </div>
+  <div>
+   <h3>구현 범위 (RV32I 40 개 중 37 개)</h3>
+   <table>
+    <thead><tr><th>구분</th><th>명령어</th><th>개수</th></tr></thead>
+    <tbody>
+     <tr><td>R</td><td style="text-align:left">add sub sll slt sltu xor srl sra or and</td><td>10</td></tr>
+     <tr><td>I</td><td style="text-align:left">addi slti sltiu xori ori andi slli srli srai</td><td>9</td></tr>
+     <tr><td>IL / S</td><td style="text-align:left">lb lh lw lbu lhu / sb sh sw</td><td>8</td></tr>
+     <tr><td>B</td><td style="text-align:left">beq bne blt bge bltu bgeu</td><td>6</td></tr>
+     <tr><td>U / J</td><td style="text-align:left">lui auipc / jal jalr</td><td>4</td></tr>
+     <tr><td class="d">시스템</td><td class="d" style="text-align:left">ecall ebreak fence</td><td class="d">없음</td></tr>
+    </tbody>
+   </table>
+  </div>
+ </div>
+</div></section>
+
+<section class="sl"><div class="wrap">
+ <div class="eb">RV32I 구조</div>
+ <h2>구조 설계 특징</h2>
+ <figure><img class="fig" src="img/features.jpg" alt="블록 다이어그램 위에 구조 설계 특징을 표시한 그림"></figure>
+ <div class="row eq mt">
+  <div>
+   <h3>하버드 구조 : 메모리 분리</h3>
+   <ul><li>lw / sw 는 한 clk 안에 명령어 읽기와 데이터 접근을 둘 다 해야 함</li><li>메모리가 하나면 포트가 하나라 2 clk 필요 → CPI = 1 이 깨짐</li><li>그래서 U_INSTR_ROM 과 U_DATA_MEM 을 분리</li></ul>
+   <h3>Control Unit / Datapath 분리</h3>
+   <ul><li>opcode · funct3 · funct7 을 해석해 제어 신호 9 개를 만듦</li><li>조합 회로라 명령어가 바뀌면 같은 clk 안에 신호가 바뀜</li></ul>
+  </div>
+  <div>
+   <h3>PC 전용 adder (PC+4, PC+imm)</h3>
+   <ul><li>ALU 와 따로 다음 PC 와 분기 주소를 동시에 계산</li><li>pc_sel = (branch · b_taken) | jal | jalr 로 선택, JALR 은 LSB = 0</li></ul>
+   <h3>Load / Store 구조 · 고정 32bit 형식</h3>
+   <ul><li>ALU 는 레지스터끼리만 계산, 메모리는 lw / sw 로만 접근</li><li>필드 위치가 고정이라 rs1 · rs2 · rd 를 해석 전에 바로 Register File 로 보냄</li></ul>
+  </div>
+ </div>
+</div></section>
+
+<section class="sl"><div class="wrap">
+ <div class="eb">RV32I 구조</div>
+ <h2>Single-cycle 과 clk 주기</h2>
+ <figure><img class="fig" src="img/lw_path.jpg" alt="lw 명령어 경로를 강조한 다이어그램"></figure>
+ <ul class="mt" style="margin-top:22px">
+  <li>가장 긴 경로는 lw : PC → Instruction Memory → Register File 읽기 → ALU 주소 계산 → Data Memory 읽기 → WB MUX → Register File 쓰기</li>
+  <li>한 clk 안에 이 경로가 다 끝나야 하므로 clk 주기 ≥ lw 경로 지연</li>
+  <li>add 처럼 Data Memory 를 안 쓰는 명령어도 같은 clk 주기를 기다림 : CPI = 1 이지만 clk 이 느려지는 이유</li>
+ </ul>
+</div></section>
+
+<section class="sl" id="types"><div class="wrap">
+ <div class="eb">명령어 타입별 동작</div>
+ <h2>타입별 datapath 와 simulation</h2>
+ <div class="tabs" role="tablist" id="tabs"></div>
+ <div id="tp" role="tabpanel"></div>
+</div></section>
+
+<section class="sl"><div class="wrap">
+ <div class="eb">Summary</div>
+ <h2>타입별 control signal 과 검증 결과</h2>
+ <div class="scroll"><table id="ctl"></table></div>
+ <p style="font-size:14px;color:var(--mute);margin-top:6px">- = 결과에 영향 없음 (don't care) &nbsp; * SRLI / SRAI 는 {funct7[5], funct3}</p>
+ <div class="mt">
+  <h3>테스트 실행 결과</h3>
+  <ul>
+   <li>리셋 시 레지스터를 x<sub>i</sub> = i 로 초기화하고 R → I → S → IL → U → B → J → JL 순서로 실행</li>
+   <li>분기 · 점프가 맞으면 사이의 <code>addi x6, x6, 100</code> 을 건너뜀 → 끝까지 x6 = 6 이면 PASS</li>
+   <li>31 개 레지스터와 Data Memory (M[16..19] = f8000000, M[20..21] = 00fa, M[22] = fa) 가 기대값과 모두 일치</li>
+  </ul>
+ </div>
+</div></section>
+
+<section class="sl" id="csim"><div class="wrap">
+ <div class="eb">C code</div>
+ <h2>분석 구성 : C 코드 ↔ 어셈블리 ↔ 파형</h2>
+ <div class="row">
+<pre class="c"><span class="k">int</span> adder(<span class="k">int</span> a, <span class="k">int</span> b);
+
+<span class="k">void</span> main(<span class="k">void</span>){
+    <span class="k">int</span> a = <span class="n">0</span>;
+    <span class="k">int</span> sum = <span class="n">0</span>;
+    <span class="k">int</span> lui = <span class="n">0</span>;
+
+    <span class="k">while</span>(a &lt; <span class="n">10</span>){
+        a = a + <span class="n">1</span>;
+        sum = adder(a, sum);
+    }
+    lui = <span class="n">0x12345678</span>;
+}
+
+<span class="k">int</span> adder(<span class="k">int</span> a, <span class="k">int</span> b){
+    <span class="k">return</span> a + b;
+}</pre>
+  <div>
+   <h3>① main 시작 (0x00 ~ 0x1c)</h3><ul><li>Stack frame 확보 (sp 256 → 224), ra · s0 저장, a · sum · lui = 0</li></ul>
+   <h3>② while (a &lt; 10) (0x20, 0x40 ~ 0x48)</h3><ul><li>j .L2 → a 와 9 비교 (bge)</li></ul>
+   <h3>③ 반복 본문 (0x24 ~ 0x38)</h3><ul><li>a = a + 1 → 인자 a0 · a1 → jal adder</li></ul>
+   <h3>④ adder 함수 (0x6c ~ 0xa0)</h3><ul><li>frame 확보 → a + b 를 a0 로 반환 → ret</li></ul>
+   <h3>⑤ 종료 (0x4c ~ 0x68)</h3><ul><li>10 회 후 탈출 → lui = 0x12345678 → main 복구 · ret</li></ul>
+  </div>
+ </div>
+</div></section>
+
+<section class="sl"><div class="wrap">
+ <div class="eb">Memory</div>
+ <h2>Memory layout · 함수 호출과 Stack frame</h2>
+ <figure><img class="fig" src="img/memlayout.jpg" alt="Memory layout 과 main, adder stack frame"></figure>
+ <ul class="mt" style="margin-top:22px">
+  <li>하버드 구조라 Text 는 instruction_mem, Data · Stack 은 data_memory 에 있음</li>
+  <li>frame 크기 32 byte = 저장 영역 16 B (ra, s0) + 지역변수 영역 16 B, RISC-V ABI 의 sp 16-byte 정렬</li>
+  <li>지역변수는 s0 기준 음수 offset 으로 접근 (a = s0 - 20, sum = s0 - 24, lui = s0 - 28)</li>
+ </ul>
+</div></section>
+
+<section class="sl"><div class="wrap">
+ <div class="eb">Memory</div>
+ <h2>Stack frame 크기 · 왜 32 byte 인가</h2>
+ <figure><img class="fig" src="img/c74.jpg" alt="main 과 adder stack frame 의 word 별 구성"></figure>
+ <ul class="mt" style="margin-top:22px">
+  <li>저장 영역 : ra · s0 = 8 B → 16 B 로 올림</li>
+  <li>지역변수 · 인자 영역 : main 은 a · sum · lui = 12 B, adder 는 a · b = 8 B → 각각 16 B 로 올림</li>
+  <li>RISC-V ABI 에서 sp 는 항상 16 byte 배수라서 8 · 12 byte 만 써도 프레임은 32 byte</li>
+ </ul>
+</div></section>
+
+<section class="sl"><div class="wrap">
+ <div class="eb">Memory</div>
+ <h2>함수 호출 규약 : caller 와 callee</h2>
+ <div class="row eq">
+  <div>
+   <h3>레지스터 역할 (ABI)</h3>
+   <div class="scroll"><table>
+    <thead><tr><th>레지스터</th><th>ABI 이름</th><th>용도</th><th>호출 후 보존</th></tr></thead>
+    <tbody>
+     <tr><td>x0</td><td>zero</td><td>항상 0</td><td class="d">-</td></tr>
+     <tr><td>x1</td><td>ra</td><td>복귀 주소</td><td>caller 가 저장</td></tr>
+     <tr><td>x2</td><td>sp</td><td>stack pointer</td><td>callee 가 복구</td></tr>
+     <tr><td>x8</td><td>s0 / fp</td><td>frame pointer</td><td>callee 가 복구</td></tr>
+     <tr><td>x9, x18~27</td><td>s1 ~ s11</td><td>오래 쓰는 값</td><td>callee 가 복구</td></tr>
+     <tr><td>x10~11</td><td>a0 ~ a1</td><td>인자 · 반환값</td><td class="d">보존 안 됨</td></tr>
+     <tr><td>x12~17</td><td>a2 ~ a7</td><td>인자</td><td class="d">보존 안 됨</td></tr>
+     <tr><td>x5~7, x28~31</td><td>t0 ~ t6</td><td>임시 값</td><td class="d">보존 안 됨</td></tr>
+    </tbody>
+   </table></div>
+   <h3 style="margin-top:20px">한 줄 규칙</h3>
+   <ul><li>callee-saved (sp, s0~s11) : callee 가 쓰려면 저장했다가 원래대로 돌려놓아야 함</li><li>caller-saved (ra, a, t) : callee 가 마음대로 바꿔도 됨 → caller 가 필요하면 직접 저장</li></ul>
+  </div>
+  <div>
+   <h3>이 프로젝트에서 (main = caller, adder = callee)</h3>
+   <ul>
+    <li>인자 전달 : a0 = a, a1 = sum (0x30, 0x34)</li>
+    <li>호출 : jal ra, adder → ra = 0x3c (돌아올 주소)</li>
+    <li>반환 : adder 가 a0 에 결과 → main 이 0x3c 에서 sw a0, -24(s0)</li>
+    <li>s0 보존 : adder 가 sw s0, 24(sp) 로 저장 → 끝에서 lw s0 로 복구</li>
+    <li>ra 저장 이유 : jal 이 ra 를 덮어쓰므로, 함수를 부르는 main 은 자기 ra 를 먼저 스택에 저장</li>
+    <li>지역변수 a, sum 은 레지스터가 아니라 스택 (s0-20, s0-24) 에 있음 → adder 가 a 레지스터를 바꿔도 안전하고, 호출 뒤 lw 로 다시 읽음</li>
+    <li>인자가 8 개를 넘으면 나머지는 스택으로 전달</li>
+   </ul>
+  </div>
+ </div>
+</div></section>
+
+<section class="sl" id="steps"><div class="wrap">
+ <div class="eb">C code</div>
+ <h2>단계별 분석 : C ↔ 어셈블리 ↔ 파형</h2>
+ <div class="tabs" role="tablist" id="ctabs"></div>
+ <div id="cp" role="tabpanel"></div>
+</div></section>
+
+<section class="sl"><div class="wrap">
+ <div class="eb">결과</div>
+ <h2>함수 호출과 Stack 동작</h2>
+ <figure><img class="fig" src="img/stack.jpg" alt="main 실행 중, adder 실행 중, main 종료 후의 stack frame 과 전체 구간 파형"></figure>
+ <div class="row eq mt">
+  <div>
+   <h3>확인한 것</h3>
+   <ul>
+    <li>jal adder 로 ra ← 0x3c 저장, adder frame (sp = 192) 이 main frame 아래에 쌓임</li>
+    <li>ret 으로 PC = 0x3c 복귀, ra · s0 복구, sp 192 → 224</li>
+    <li>while 10 회 = adder 10 회 호출, 1 회 반복 = 24 cycle (240 ns)</li>
+    <li>최종 sum = 55 (M[232] = 0x37), lui = 0x12345678</li>
+   </ul>
+  </div>
+  <div>
+   <h3>반복별 a · sum</h3>
+   <div class="scroll"><table id="sum"></table></div>
+  </div>
+ </div>
+</div></section>
+
+<section class="sl"><div class="wrap">
+ <div class="eb">결과</div>
+ <h2>adder 함수 종료 확인</h2>
+ <figure><img class="fig" src="img/adder_end.jpg" alt="adder 함수 종료 확인 파형과 stack"></figure>
+</div></section>
+
+<section class="sl"><div class="wrap">
+ <div class="eb">결과</div>
+ <h2>main 함수 종료 확인</h2>
+ <figure><img class="fig" src="img/c107.jpg?v=2" alt="main 함수 종료 확인 파형과 stack"></figure>
+</div></section>
+
+<section class="sl"><div class="wrap">
+ <div class="eb">결과</div>
+ <h2>함수 호출에서 알아둘 점</h2>
+ <div class="row eq">
+  <div>
+   <h3>leaf 함수와 최적화</h3>
+   <ul><li>adder 는 다른 함수를 부르지 않는 leaf 함수 → ra 가 바뀔 일이 없어 사실 저장할 필요 없음</li><li>그래도 sw ra 가 있는 건 최적화 없이 (-O0) 컴파일했기 때문</li><li>-O1 이상이면 adder = add a0, a0, a1 / ret 두 줄, 스택을 아예 안 씀</li><li>-O0 이라 모든 변수가 스택에 있어 파형에서 스택 동작을 보기 좋음</li></ul>
+   <h3>스택은 지워지지 않는다</h3>
+   <ul><li>addi sp, sp, 32 는 sp 만 올릴 뿐, 192 ~ 223 번지 값은 data_ram 에 그대로 남음</li><li>adder 종료 뒤에도 그 칸에 값이 보이는 게 정상 → sp 보다 아래는 미할당 영역</li><li>다음 호출이 같은 자리를 덮어쓰며 재사용</li></ul>
+  </div>
+  <div>
+   <h3>main 의 ret 은 어디로 가나</h3>
+   <ul><li>main 을 부른 함수가 없으니 ra 는 리셋 값 그대로</li><li>SIM_DEBUG : ra = x1 = 1 → jalr 이 LSB 를 0 으로 → PC = 0 → 처음부터 다시 실행 (약 2605 ns)</li><li>레지스터를 리셋하지 않는 CPU 였다면 ra = X → PC = X 로 시뮬레이션이 망가짐</li></ul>
+   <h3>실제 시스템에서는</h3>
+   <ul><li>start-up 코드 (crt0) 가 sp 설정 → main 호출 → 끝나면 exit 또는 무한 루프로 멈춤</li><li>0x00 의 addi sp, zero, 256 이 start-up 의 sp 설정 역할</li></ul>
+  </div>
+ </div>
+</div></section>
+
+<section class="sl" id="end"><div class="wrap">
+ <div class="eb">마무리</div>
+ <h2>C 코드를 실행한 명령어 타입</h2>
+ <figure><img class="fig" src="img/ctypes.jpg" alt="C 코드 각 줄이 실행한 명령어 타입"></figure>
+</div></section>
+
+<section class="sl"><div class="wrap">
+ <div class="eb">마무리</div>
+ <h2>한계와 개선 방향</h2>
+ <div class="row eq">
+  <div>
+   <h3>single-cycle 의 한계</h3>
+   <ul><li>가장 느린 lw 경로가 clk 주기를 정함 → add 같은 짧은 명령어도 같은 시간을 기다림</li><li>CPI = 1 이지만 clk 가 느림 → 전체 성능 = 명령어 수 × CPI × clk 주기</li></ul>
+   <h3>개선 : 5 단계 pipeline</h3>
+   <ul><li>IF → ID → EX → MEM → WB 로 나누고 단계 사이에 레지스터</li><li>data hazard : forwarding, stall</li><li>control hazard : 분기 예측, flush</li><li>structural hazard : 하버드 구조로 이미 피함</li></ul>
+  </div>
+  <div>
+   <h3>시뮬레이션과 실제 하드웨어의 차이</h3>
+   <ul><li>메모리를 clk 없이 바로 읽음 (조합 회로)</li><li>FPGA BRAM 은 동기식 → 그대로 합성하면 single-cycle 이 깨짐</li><li>data_memory 가 byte 배열이라 정렬 안 된 lw 도 읽힘 (RISC-V 규격상 허용)</li></ul>
+   <h3>검증 방법 정리</h3>
+   <ul><li>리셋 시 x<sub>i</sub> = i → 손으로 계산한 기대값과 비교 (타입별 테스트)</li><li>C 프로그램 (while + adder, sum = 55) 으로 함수 호출 · 스택까지 확인</li><li>Verdi 파형으로 레지스터 · data_ram 값을 명령어 단위로 확인</li></ul>
+  </div>
+ </div>
+</div></section>
+
+<footer><div class="wrap">RV32I Single-Cycle CPU</div></footer>
+
+<dialog id="lb"><button type="button" aria-label="닫기" id="lbx">×</button><img id="lbi" alt=""></dialog>
+
+<script>
+{
+const T=[
+ {k:'R',tbl:[['add','rd = rs1 + rs2'],['sub','rd = rs1 - rs2'],['sll / srl / sra','시프트 (논리 왼쪽 / 논리 오른쪽 / 산술 오른쪽)'],['slt / sltu','rs1 < rs2 이면 1 (signed / unsigned)'],['xor / or / and','비트 논리 연산']],ins:'add sub sll slt sltu xor srl sra or and',time:'10 ~ 105 ns',path:['R'],
+  def:'레지스터 2개 (rs1, rs2) 의 값으로 연산하고 결과를 rd 에 저장',
+  pts:['alusrc = 0 → ALU 두 번째 입력 = RD2','alu_control = {funct7[5], funct3} 로 ADD / SUB, SRL / SRA 구분','wbsrc = 000 → ALU 결과를 rd 에 write']},
+ {k:'I',tbl:[['addi','rd = rs1 + imm'],['slti / sltiu','rs1 < imm 이면 1 (signed / unsigned)'],['xori / ori / andi','imm 과 비트 논리 연산'],['slli / srli / srai','imm[4:0] 만큼 시프트']],ins:'addi slti sltiu xori ori andi slli srli srai',time:'105 ~ 195 ns',path:['I'],
+  def:'rs1 과 12bit 즉시값으로 연산하고 결과를 rd 에 저장',
+  pts:['Imm Extend 가 instr[31:20] 을 부호 확장','alusrc = 1 → ALU in2 = imm_ext','shift 는 imm[4:0] 을 shamt 로 사용']},
+ {k:'S',tbl:[['sw','rs2 32bit 를 M[rs1 + imm] 에 저장'],['sh','rs2 하위 16bit 저장'],['sb','rs2 하위 8bit 저장']],ins:'sb sh sw',time:'195 ~ 225 ns',path:['S'],
+  def:'rs2 값을 rs1 + imm 주소의 Data Memory 에 저장',
+  pts:['ALU 가 주소 rs1 + imm 계산 (alu_control = ADD)','dwe = 1 → clk↑ 에 저장, rf_we = 0','itype = funct3 로 byte / half / word 크기 결정']},
+ {k:'IL',tbl:[['lw','M[rs1 + imm] 32bit 읽기'],['lh / lhu','16bit 읽기 (부호 확장 / 0 확장)'],['lb / lbu','8bit 읽기 (부호 확장 / 0 확장)']],ins:'lb lh lw lbu lhu',time:'225 ~ 275 ns',path:['IL'],
+  def:'rs1 + imm 주소의 Data Memory 값을 읽어 rd 에 저장',
+  pts:['Data Memory 는 조합 회로로 읽어 같은 clk 안에 rd 까지 전달','itype 으로 크기와 부호 / zero 확장 결정','wbsrc = 001 → drdata 를 rd 에 write']},
+ {k:'U',tbl:[['lui','rd = imm << 12'],['auipc','rd = PC + (imm << 12)']],ins:'lui auipc',time:'275 ~ 295 ns',path:['LUI','AUIPC'],
+  def:'상위 20bit 즉시값 (imm[31:12]) 을 사용하는 타입',
+  pts:['LUI : wbsrc = 010 → imm 을 그대로 rd 에','AUIPC : PC 전용 adder 의 PC + imm, wbsrc = 011','ALU 를 쓰지 않아 alusrc · alu_control 은 don\'t care']},
+ {k:'B',tbl:[['beq / bne','rs1 == rs2 / rs1 != rs2 이면 분기'],['blt / bge','rs1 < rs2 / rs1 >= rs2 (signed)'],['bltu / bgeu','rs1 < rs2 / rs1 >= rs2 (unsigned)']],ins:'beq bne blt bge bltu bgeu',time:'295 ~ 365 ns',path:['B'],
+  def:'rs1 과 rs2 를 비교해 조건이 참이면 PC + imm 으로 분기',
+  pts:['ALU 비교기가 funct3 로 b_taken 계산','pc_sel = branch · b_taken → PC ← PC + imm','imm 은 2 byte 단위라 bit 0 = 0, rf_we = 0']},
+ {k:'J',tbl:[['jal','rd = PC + 4,  PC = PC + imm']],ins:'jal',time:'375 ~ 385 ns',path:['J'],
+  def:'PC + imm 으로 무조건 점프하면서 복귀 주소 (PC + 4) 를 rd 에 저장',
+  pts:['jal = 1 → pc_sel = 1, PC ← PC + imm','wbsrc = 100 → PC + 4 를 rd 에 (함수 호출의 ra)']},
+ {k:'JL',tbl:[['jalr','rd = PC + 4,  PC = (rs1 + imm) & ~1']],ins:'jalr',time:'385 ~ 395 ns',path:['JL'],
+  def:'rs1 + imm 주소로 점프하면서 복귀 주소 (PC + 4) 를 rd 에 저장',
+  pts:['jalr = 1 → base MUX 가 rs1 선택','목적지 = (rs1 + imm) & ~1 (LSB = 0)','함수 복귀 ret = jalr x0, 0(ra)']}
+];
+const tabs=document.getElementById('tabs'),tp=document.getElementById('tp');
+tabs.innerHTML=T.map((t,i)=>`<button role="tab" aria-selected="${i==5}" data-i="${i}">${t.k}-Type</button>`).join('');
+function show(i){
+ const t=T[i];
+ [...tabs.children].forEach((b,j)=>b.setAttribute('aria-selected',j==i));
+ const paths=t.path.length>1
+  ?`<div class="uv">${t.path.map(p=>`<figure><img class="fig" src="img/path_${p}.jpg" alt="${p} 경로"><figcaption>${p}</figcaption></figure>`).join('')}</div>`
+  :`<figure><img class="fig" src="img/path_${t.path[0]}.jpg" alt="${t.k}-Type datapath 경로"></figure>`;
+ tp.innerHTML=`<div class="row">${paths}<div><h3>정의</h3><ul><li>${t.def}</li></ul><h3>명령어</h3><table class="it"><thead><tr><th>명령어</th><th>동작</th></tr></thead><tbody>${t.tbl.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('')}</tbody></table><h3>동작</h3><ul>${t.pts.map(p=>`<li>${p}</li>`).join('')}</ul></div></div>
+ <figure class="mt"><img class="fig" src="img/wave_${t.k}.jpg" alt="${t.k}-Type Verdi 파형"></figure>`;
+}
+tabs.addEventListener('click',e=>{const b=e.target.closest('button');if(b)show(+b.dataset.i)});
+tabs.addEventListener('keydown',e=>{const c=[...tabs.children].findIndex(b=>b.getAttribute('aria-selected')=='true');let n=null;if(e.key=='ArrowRight')n=(c+1)%T.length;if(e.key=='ArrowLeft')n=(c-1+T.length)%T.length;if(n!=null){show(n);tabs.children[n].focus()}});
+show(5);
+
+const H=['Type','rf_we','alusrc','alu_control','wbsrc','itype','dwe','branch','jal','jalr'];
+const C=[['R','1','0','{f7[5],f3}','000 ALU','-','0','0','0','0'],['I','1','1','{0,f3}*','000 ALU','-','0','0','0','0'],['IL','1','1','ADD','001 MEM','funct3','0','0','0','0'],['S','0','1','ADD','-','funct3','1','0','0','0'],['B','0','0','{0,f3}','-','-','0','1','0','0'],['LUI','1','-','-','010 IMM','-','0','0','0','0'],['AUIPC','1','-','-','011 PC+imm','-','0','0','0','0'],['JAL','1','-','-','100 PC+4','-','0','0','1','0'],['JALR','1','-','-','100 PC+4','-','0','0','0','1']];
+document.getElementById('ctl').innerHTML=`<thead><tr>${H.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${C.map(r=>`<tr>${r.map((v,j)=>`<td class="${j&&v=='-'?'d':''}">${v}</td>`).join('')}</tr>`).join('')}</tbody>`;
+
+const S=[1,3,6,10,15,21,28,36,45,55];
+document.getElementById('sum').innerHTML=`<thead><tr><th>회차</th><th>a</th><th>b (이전 sum)</th><th>sum</th></tr></thead><tbody>${S.map((v,i)=>`<tr><td>${i+1}</td><td>${i+1}</td><td>${i?S[i-1]:0}</td><td>${v}</td></tr>`).join('')}</tbody>`;
+
+
+const U=[
+ ['① main','Stack frame 확보',77,78,'함수가 시작되면 가장 먼저 Stack 공간을 확보하고 ra, s0 를 저장한다 (prologue)'],
+ ['① main','지역변수 초기화',81,82,'지역변수는 레지스터가 아니라 Stack 메모리에 있고, s0 기준 음수 offset 으로 접근한다'],
+ ['② while','조건 검사 (a < 10)',84,85,'a < 10 을 컴파일러가 a ≤ 9 → bge a5, a4 로 바꿔서 비교한다'],
+ ['③ while','a = a + 1',86,87,'C 한 줄이 Load → 연산 → Store 3 개 명령어가 된다 (-O0)'],
+ ['③ while','adder(a, sum) 호출',89,90,'인자는 a0 ~ a7 레지스터로 넘기고, jal 이 돌아올 주소를 ra (x1) 에 저장한다'],
+ ['④ adder','함수 진입 · 인자 저장',91,92,'main 과 같은 prologue. Stack 이 224 → 192 로 한 칸 더 내려간다'],
+ ['④ adder','return a + b',94,95,'반환값은 a0 (x10) 에 담아서 돌려준다'],
+ ['④ adder','함수 종료 · 복귀',96,97,'jal 로 들어가서 jalr 로 나온다. 복귀 위치는 ra 에 저장된 0x3c'],
+ ['⑤ while','반복 10 회 · 루프 탈출',98,99,'1 회 반복 = 24 cycle (240 ns). sum 은 1, 3, 6, 10, 15, 21, 28, 36, 45, 55'],
+ ['⑤ lui','lui = 0x12345678',101,102,'imm 이 12bit 라 32bit 상수는 lui (상위 20bit) + addi (하위 12bit) 두 개로 만든다'],
+ ['⑤ main','함수 종료 · ret',103,104,'main 을 호출한 곳이 없어 ra 가 리셋 초기값 (x1 = 1) → PC = 0']
+];
+const ct=document.getElementById('ctabs'),cp=document.getElementById('cp');
+ct.innerHTML=U.map((u,i)=>`<button role="tab" aria-selected="${i==0}" data-i="${i}">${u[0]} ${u[1]}</button>`).join('');
+function cshow(i){const u=U[i];[...ct.children].forEach((b,j)=>b.setAttribute('aria-selected',j==i));
+ cp.innerHTML=`<h3>${u[0]} : ${u[1]}</h3><figure><img class="fig" src="img/c${u[2]}.jpg" alt="${u[1]} C 와 어셈블리"></figure><figure class="mt"><img class="fig" src="img/c${u[3]}.jpg" alt="${u[1]} 파형"></figure>`;}
+ct.addEventListener('click',e=>{const b=e.target.closest('button');if(b)cshow(+b.dataset.i)});
+ct.addEventListener('keydown',e=>{const c=[...ct.children].findIndex(b=>b.getAttribute('aria-selected')=='true');let n=null;if(e.key=='ArrowRight')n=(c+1)%U.length;if(e.key=='ArrowLeft')n=(c-1+U.length)%U.length;if(n!=null){cshow(n);ct.children[n].focus()}});
+cshow(0);
+const lb=document.getElementById('lb'),lbi=document.getElementById('lbi');
+document.addEventListener('click',e=>{const im=e.target.closest('img.fig');if(im&&lb.showModal){lbi.src=im.src;lbi.alt=im.alt;lb.showModal()}});
+document.getElementById('lbx').addEventListener('click',()=>lb.close());
+lb.addEventListener('click',e=>{if(e.target===lb||e.target===lbi)lb.close()});
+}
+</script>
+</body>
+</html>
